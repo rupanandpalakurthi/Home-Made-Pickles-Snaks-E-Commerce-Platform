@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+
+{% block extra_head %}
+<style>
+    .dashboard-header {
+        background: var(--primary);
+        color: white;
+        padding: 4rem 0;
+        margin-bottom: 3rem;
+    }
+    
+    .dashboard-content {
+        display: grid;
+        grid-template-columns: 250px 1fr;
+        gap: 3rem;
+        margin-bottom: 5rem;
+    }
+    
+    .dash-menu {
+        background: var(--bg-card);
+        border-radius: var(--border-radius);
+        padding: 1.5rem;
+        box-shadow: var(--shadow);
+        align-self: start;
+    }
+    
+    .dash-menu a {
+        display: block;
+        padding: 1rem;
+        border-radius: 8px;
+        margin-bottom: 0.5rem;
+        color: var(--text-muted);
+        font-weight: 500;
+    }
+    
+    .dash-menu a:hover, .dash-menu a.active {
+        background: var(--bg-light);
+        color: var(--primary);
+    }
+    
+    .dash-section {
+        background: var(--bg-card);
+        border-radius: var(--border-radius);
+        padding: 2.5rem;
+        box-shadow: var(--shadow);
+    }
+    
+    .order-card {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 1.5rem;
+        margin-bottom: 1.5rem;
+    }
+    
+    .badge {
+        display: inline-block;
+        padding: 0.3rem 0.8rem;
+        border-radius: 20px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        background: rgba(43, 76, 59, 0.1);
+        color: var(--primary);
+    }
+
+    @media (max-width: 768px) {
+        .dashboard-content { grid-template-columns: 1fr; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-header">
+    <div class="container">
+        <h1>Welcome, {{ current_user.name }}</h1>
+        <p style="color: rgba(255,255,255,0.8);">Manage your orders and subscriptions</p>
+    </div>
+</div>
+
+<div class="container dashboard-content">
+    <div class="dash-menu">
+        <a href="#orders" class="active" onclick="showSection('orders')"><i class="fas fa-shopping-bag margin-right-xs"></i> Order History</a>
+        <a href="#subscriptions" onclick="showSection('subscriptions')"><i class="fas fa-box margin-right-xs"></i> Subscriptions</a>
+        <a href="javascript:void(0)" onclick="app.logout()"><i class="fas fa-sign-out-alt margin-right-xs"></i> Logout</a>
+    </div>
+    
+    <div>
+        <!-- Orders Section -->
+        <div id="ordersSection" class="dash-section">
+            <h2 style="margin-bottom: 2rem;">Order History</h2>
+            <div id="ordersList">
+                <p>Loading orders...</p>
+            </div>
+        </div>
+
+        <!-- Subscriptions Section -->
+        <div id="subscriptionsSection" class="dash-section" style="display:none;">
+            <h2 style="margin-bottom: 2rem;">Active Subscriptions</h2>
+            <div id="subsList">
+                <p>Loading subscriptions...</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function showSection(id) {
+        document.getElementById('ordersSection').style.display = id === 'orders' ? 'block' : 'none';
+        document.getElementById('subscriptionsSection').style.display = id === 'subscriptions' ? 'block' : 'none';
+        
+        document.querySelectorAll('.dash-menu a').forEach(a => a.classList.remove('active'));
+        document.querySelector(`.dash-menu a[href="#${id}"]`).classList.add('active');
+        
+        if(id === 'orders') loadOrders();
+        if(id === 'subscriptions') loadSubscriptions();
+    }
+
+    async function loadOrders() {
+        try {
+            const res = await fetch('/api/orders/');
+            if(!res.ok) {
+                if(res.status === 401) window.location.href = '/';
+                throw new Error('Failed to load');
+            }
+            const data = await res.json();
+            const list = document.getElementById('ordersList');
+            
+            if(!data.orders || data.orders.length === 0) {
+                list.innerHTML = '<p class="text-muted">You have no orders yet.</p><a href="/shop" class="btn btn-secondary" style="margin-top:1rem;">Start Shopping</a>';
+                return;
+            }
+            
+            list.innerHTML = data.orders.sort((a,b) => new Date(b.CreatedAt) - new Date(a.CreatedAt)).map(o => `
+                <div class="order-card">
+                    <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:1rem;margin-bottom:1rem;">
+                        <div>
+                            <strong>Order #${o.OrderID.substring(0,8)}...</strong>
+                            <div style="font-size:0.8rem;color:var(--text-muted);">${new Date(o.CreatedAt).toLocaleDateString()}</div>
+                        </div>
+                        <div style="text-align:right;">
+                            <div class="badge">${o.Status}</div>
+                            <div style="font-weight:700;margin-top:0.5rem;">₹${o.TotalAmount}</div>
+                        </div>
+                    </div>
+                    <div>
+                        ${o.Items.map(i => `<div style="font-size:0.9rem;margin-bottom:0.3rem;"><span style="color:var(--text-muted);">${i.Quantity}x</span> ${i.Name}</div>`).join('')}
+                    </div>
+                </div>
+            `).join('');
+            
+        } catch(e) {
+            document.getElementById('ordersList').innerHTML = '<p>Error loading orders.</p>';
+        }
+    }
+
+    async function loadSubscriptions() {
+        try {
+            const res = await fetch('/api/subscriptions/');
+            const data = await res.json();
+            const list = document.getElementById('subsList');
+            
+            if(!data.subscriptions || data.subscriptions.length === 0) {
+                list.innerHTML = '<p class="text-muted">You have no active subscriptions.</p><a href="/shop" class="btn btn-secondary" style="margin-top:1rem;">Explore Products</a>';
+                return;
+            }
+            
+            list.innerHTML = data.subscriptions.map(s => `
+                <div class="order-card" style="display:flex;justify-content:space-between;align-items:center;">
+                    <div>
+                        <h3 style="font-family:'Outfit',sans-serif;font-size:1.1rem;margin-bottom:0.5rem;color:var(--text-main);">${s.ProductName}</h3>
+                        <div class="badge" style="background:var(--secondary);color:var(--primary);">${s.Plan}</div>
+                        <span class="badge" style="background:${s.Status==='Active' ? 'rgba(43, 76, 59, 0.1)' : 'rgba(166, 58, 36, 0.1)'}; color:${s.Status==='Active' ? 'var(--primary)' : 'var(--accent)'};">${s.Status}</span>
+                        <div style="font-size:0.8rem;color:var(--text-muted);margin-top:0.5rem;">Next Delivery: ${new Date(s.NextDelivery).toLocaleDateString()}</div>
+                    </div>
+                    <div>
+                        ${s.Status === 'Active' ? `<button class="btn" style="background:var(--bg-light);color:var(--accent);border:1px solid var(--border);" onclick="cancelSub('${s.SubscriptionID}')">Cancel</button>` : ''}
+                    </div>
+                </div>
+            `).join('');
+            
+        } catch(e) {
+            document.getElementById('subsList').innerHTML = '<p>Error loading subscriptions.</p>';
+        }
+    }
+
+    async function cancelSub(id) {
+        if(confirm('Are you sure you want to cancel this subscription?')) {
+            try {
+                const res = await fetch(`/api/subscriptions/${id}/cancel`, { method: 'POST' });
+                if(res.ok) {
+                    app.showToast('Subscription cancelled');
+                    loadSubscriptions();
+                }
+            } catch(e) {
+                app.showToast('Failed to cancel', 'error');
+            }
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const hash = window.location.hash.substring(1);
+        if(hash === 'subscriptions') showSection('subscriptions');
+        else showSection('orders');
+    });
+</script>
+{% endblock %}

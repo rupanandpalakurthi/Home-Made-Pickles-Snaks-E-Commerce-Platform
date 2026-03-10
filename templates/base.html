@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HomeMade Pickles & Snacks</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=Playfair+Display:ital,wght@0,600;1,600&display=swap" rel="stylesheet">
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Styles -->
+    <link rel="stylesheet" href="/static/css/style.css">
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="/" class="logo">HomeMade<span>.</span></a>
+            <div class="nav-links">
+                <a href="/" class="nav-link">Home</a>
+                <a href="/shop" class="nav-link">Shop</a>
+                {% if current_user %}
+                    <a href="/dashboard" class="nav-link">Dashboard</a>
+                    {% if current_user.role == 'admin' %}
+                    <a href="/admin" class="nav-link">AdminPanel</a>
+                    {% endif %}
+                    <a href="javascript:void(0)" onclick="app.logout()" class="nav-link">Logout</a>
+                {% else %}
+                    <a href="#" data-modal="loginModal" class="nav-link">Login</a>
+                {% endif %}
+                <a href="#" id="cartToggle" class="cart-icon">
+                    <i class="fas fa-shopping-bag"></i>
+                    <span class="cart-count">0</span>
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer>
+        <div class="footer-content">
+            <div>
+                <h3>HomeMade.</h3>
+                <p style="margin-top: 1rem; color: rgba(255,255,255,0.8);">Taste the best tradition with our farm-fresh, handmade pickles and snacks. Preservative-free and naturally delicious.</p>
+            </div>
+            <div>
+                <h3>Quick Links</h3>
+                <ul style="list-style: none; margin-top: 1rem; line-height: 2;">
+                    <li><a href="/shop">All Products</a></li>
+                    <li><a href="/shop?category=Pickles">Pickles</a></li>
+                    <li><a href="/shop?category=Snacks">Snacks</a></li>
+                </ul>
+            </div>
+            <div>
+                <h3>Contact</h3>
+                <ul style="list-style: none; margin-top: 1rem; line-height: 2; color: rgba(255,255,255,0.8);">
+                    <li><i class="fas fa-user margin-right-xs"></i> P.RUP ANAND</li>
+                    <li><i class="fas fa-envelope margin-right-xs"></i> rupanandpalakurthi@gmail.com</li>
+                    <li><i class="fas fa-phone margin-right-xs"></i> +91 7095052818</li>
+                </ul>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            &copy; 2026 HomeMade Pickles & Snacks by P.RUP ANAND. All rights reserved.
+        </div>
+    </footer>
+
+    <!-- Cart Sidebar -->
+    <div id="cartSidebar" class="cart-sidebar">
+        <div class="cart-header">
+            <h3>Your Bag</h3>
+            <i class="fas fa-times close-modal" id="closeCart" style="position:static;"></i>
+        </div>
+        <div class="cart-body" id="cartBody">
+            <!-- Cart items injected by JS -->
+        </div>
+        <div class="cart-footer">
+            <div style="display:flex; justify-content:space-between; margin-bottom: 1rem; font-weight: bold; font-size: 1.2rem;">
+                <span>Total</span>
+                <span id="cartTotal">₹0</span>
+            </div>
+            <button class="btn btn-primary" style="width:100%; padding: 1rem;" onclick="app.checkout()">Checkout Now</button>
+        </div>
+    </div>
+
+    <!-- Login Modal -->
+    <div class="modal" id="loginModal">
+        <div class="modal-content">
+            <span class="close-modal">&times;</span>
+            <h2 style="text-align: center;">Welcome Back</h2>
+            <form id="loginForm">
+                <div class="form-group">
+                    <label>Email Address</label>
+                    <input type="email" name="email" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" name="password" class="form-control" required>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Sign In</button>
+                <p style="text-align: center; margin-top: 1rem; font-size: 0.9rem;">
+                    Don't have an account? <a href="#" onclick="document.getElementById('loginModal').classList.remove('active'); document.getElementById('registerModal').classList.add('active');" style="color:var(--primary); font-weight:600;">Sign up</a>
+                </p>
+            </form>
+        </div>
+    </div>
+
+    <!-- Register Modal -->
+    <div class="modal" id="registerModal">
+        <div class="modal-content">
+            <span class="close-modal">&times;</span>
+            <h2 style="text-align: center;">Create Account</h2>
+            <form id="registerForm">
+                <div class="form-group">
+                    <label>Full Name</label>
+                    <input type="text" name="name" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label>Email Address</label>
+                    <input type="email" name="email" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" name="password" class="form-control" required>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Sign Up</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

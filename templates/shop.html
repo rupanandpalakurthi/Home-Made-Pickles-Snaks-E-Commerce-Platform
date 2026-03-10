@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+
+{% block extra_head %}
+<style>
+    .shop-header {
+        background: var(--primary);
+        color: white;
+        padding: 4rem 0;
+        text-align: center;
+        margin-bottom: 3rem;
+    }
+
+    .shop-header h1 {
+        color: white;
+        font-size: 3rem;
+        margin-bottom: 0.5rem;
+    }
+
+    .filters {
+        display: flex;
+        justify-content: center;
+        gap: 1rem;
+        margin-bottom: 3rem;
+    }
+
+    .filter-btn {
+        padding: 0.6rem 1.5rem;
+        border: 2px solid var(--primary);
+        background: transparent;
+        color: var(--primary);
+        border-radius: 30px;
+        cursor: pointer;
+        font-weight: 600;
+        transition: var(--transition);
+        font-family: inherit;
+    }
+
+    .filter-btn:hover,
+    .filter-btn.active {
+        background: var(--primary);
+        color: white;
+    }
+
+    .product-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 2rem;
+        margin-bottom: 4rem;
+    }
+
+    .product-card {
+        background: var(--bg-card);
+        border-radius: var(--border-radius);
+        overflow: hidden;
+        box-shadow: var(--shadow);
+        transition: var(--transition);
+    }
+
+    .product-card:hover {
+        transform: translateY(-5px);
+        box-shadow: var(--shadow-hover);
+    }
+
+    .product-img {
+        height: 250px;
+        width: 100%;
+        object-fit: cover;
+    }
+
+    .product-info {
+        padding: 1.5rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="shop-header">
+    <div class="container">
+        <h1>Our Collection</h1>
+        <p style="color: rgba(255,255,255,0.8);">Authentic flavors crafted with passion</p>
+    </div>
+</div>
+
+<div class="container">
+    <div class="filters" id="filters">
+        <button class="filter-btn active" data-category="">All Products</button>
+        <button class="filter-btn" data-category="Pickles">Pickles</button>
+        <button class="filter-btn" data-category="Snacks">Snacks</button>
+    </div>
+
+    <div class="product-grid" id="productGrid">
+        <div style="text-align: center; grid-column: 1/-1; padding: 4rem; color: var(--text-muted);">
+            <i class="fas fa-spinner fa-spin fa-3x" style="color: var(--primary);"></i>
+            <p style="margin-top:1rem;">Loading products...</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let allProducts = [];
+
+    async function fetchProducts(category = '') {
+        try {
+            const url = category ? `/api/products/?category=${category}` : '/api/products/';
+            const res = await fetch(url);
+            const data = await res.json();
+
+            if (data.products) {
+                allProducts = data.products;
+                renderProducts(allProducts);
+            }
+        } catch (e) {
+            console.error(e);
+            document.getElementById('productGrid').innerHTML = '<p style="grid-column:1/-1;text-align:center;">Failed to load products.</p>';
+        }
+    }
+
+    function renderProducts(products) {
+        const grid = document.getElementById('productGrid');
+        if (products.length === 0) {
+            grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;">No products found.</p>';
+            return;
+        }
+
+        grid.innerHTML = products.map(p => `
+            <div class="product-card">
+                <a href="/product/${p.ProductID}">
+                    <img src="${p.ImageURL || 'https://images.unsplash.com/photo-1627464069838-8959f6bceeb7?w=500'}" alt="${p.Name}" class="product-img" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1627464069838-8959f6bceeb7?w=500';">
+                    <div class="product-info">
+                        <div style="font-size:0.8rem;text-transform:uppercase;color:var(--text-muted);margin-bottom:0.5rem;">${p.Category}</div>
+                        <h3 style="font-size:1.2rem;margin-bottom:0.8rem;color:var(--text-main);">${p.Name}</h3>
+                        <div style="display:flex; justify-content: space-between; align-items: center;">
+                            <span style="font-weight:700;font-size:1.2rem;color:var(--primary);">₹${p.Price}</span>
+                            <button class="btn btn-primary" style="padding:0.4rem 1rem;" onclick="event.preventDefault(); app.addToCart(${JSON.stringify(p).replace(/"/g, '&quot;')})">
+                                <i class="fas fa-cart-plus"></i>
+                            </button>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        `).join('');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        // Init fetch
+        const params = new URLSearchParams(window.location.search);
+        const initCategory = params.get('category') || '';
+
+        if (initCategory) {
+            document.querySelectorAll('.filter-btn').forEach(b => {
+                b.classList.toggle('active', b.getAttribute('data-category') === initCategory);
+            });
+        }
+
+        fetchProducts(initCategory);
+
+        // Filter clicks
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                e.target.classList.add('active');
+
+                const cat = e.target.getAttribute('data-category');
+                fetchProducts(cat);
+
+                // Update URL without refresh
+                const newUrl = cat ? `/shop?category=${cat}` : '/shop';
+                window.history.pushState({}, '', newUrl);
+            });
+        });
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+
+{% block extra_head %}
+<style>
+    .hero {
+        background: linear-gradient(rgba(43, 76, 59, 0.8), rgba(43, 76, 59, 0.7)), url('https://images.unsplash.com/photo-1596647960359-5433a0026e63?q=80&w=2000&auto=format&fit=crop') center/cover;
+        min-height: 80vh;
+        display: flex;
+        align-items: center;
+        text-align: center;
+        color: white;
+        margin-top: -80px;
+        /* offset navbar */
+        padding-top: 80px;
+    }
+
+    .hero h1 {
+        font-size: 4rem;
+        color: white;
+        margin-bottom: 1.5rem;
+        animation: fadeInUp 1s ease;
+    }
+
+    .hero p {
+        font-size: 1.2rem;
+        max-width: 600px;
+        margin: 0 auto 2rem;
+        animation: fadeInUp 1.2s ease;
+    }
+
+    .features {
+        padding: 6rem 0;
+        background: var(--bg-card);
+    }
+
+    .feature-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 3rem;
+        text-align: center;
+    }
+
+    .feature-card {
+        padding: 2rem;
+        border-radius: var(--border-radius);
+        transition: var(--transition);
+    }
+
+    .feature-card:hover {
+        transform: translateY(-10px);
+        box-shadow: var(--shadow);
+    }
+
+    .feature-icon {
+        font-size: 3rem;
+        color: var(--secondary);
+        margin-bottom: 1.5rem;
+    }
+
+    .product-carousel {
+        padding: 6rem 0;
+    }
+
+    .product-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 2rem;
+        margin-top: 3rem;
+    }
+
+    .product-card {
+        background: var(--bg-card);
+        border-radius: var(--border-radius);
+        overflow: hidden;
+        box-shadow: var(--shadow);
+        transition: var(--transition);
+        position: relative;
+    }
+
+    .product-card:hover {
+        transform: translateY(-5px);
+        box-shadow: var(--shadow-hover);
+    }
+
+    .product-img {
+        height: 250px;
+        width: 100%;
+        background-color: #eee;
+        object-fit: cover;
+    }
+
+    .product-info {
+        padding: 1.5rem;
+    }
+
+    .product-category {
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: var(--text-muted);
+        margin-bottom: 0.5rem;
+    }
+
+    .product-title {
+        font-size: 1.2rem;
+        margin-bottom: 0.5rem;
+        color: var(--text-main);
+    }
+
+    .product-price {
+        font-weight: 700;
+        font-size: 1.1rem;
+        color: var(--primary);
+    }
+
+    @keyframes fadeInUp {
+        from {
+            opacity: 0;
+            transform: translateY(30px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <div class="container">
+        <h1>Taste the Tradition.</h1>
+        <p>Premium, preservative-free homemade pickles and authentic grandmother-style snacks delivered straight to your
+            door.</p>
+        <a href="/shop" class="btn btn-secondary" style="font-size: 1.1rem; padding: 1rem 2.5rem;">Shop Now</a>
+    </div>
+</section>
+
+<section class="features">
+    <div class="container feature-grid">
+        <div class="feature-card">
+            <i class="fas fa-leaf feature-icon"></i>
+            <h3>100% Natural</h3>
+            <p>We use only the finest local ingredients with zero artificial preservatives or colors.</p>
+        </div>
+        <div class="feature-card">
+            <i class="fas fa-hand-holding-heart feature-icon"></i>
+            <h3>Handmade with Love</h3>
+            <p>Every jar is made in small batches ensuring the authenticity of traditional recipes.</p>
+        </div>
+        <div class="feature-card">
+            <i class="fas fa-truck feature-icon"></i>
+            <h3>Delivered Fresh</h3>
+            <p>From our kitchen to your table, we ensure quality and freshness in every delivery.</p>
+        </div>
+    </div>
+</section>
+
+<section class="product-carousel container">
+    <div style="text-align: center;">
+        <h2 style="font-size: 2.5rem;">Our Favorites</h2>
+        <p style="color: var(--text-muted);">Curated specially for you</p>
+    </div>
+
+    <div class="product-grid" id="recommendationsGrid">
+        <!-- Products injected here via JS -->
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', async () => {
+        try {
+            const res = await fetch('/api/products/recommendations');
+            const data = await res.json();
+            const grid = document.getElementById('recommendationsGrid');
+
+            if (data.recommendations) {
+                grid.innerHTML = data.recommendations.map(p => `
+                    <div class="product-card">
+                        <a href="/product/${p.ProductID}">
+                            <img src="${p.ImageURL || 'https://images.unsplash.com/photo-1627464069838-8959f6bceeb7?w=500'}" alt="${p.Name}" class="product-img" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1627464069838-8959f6bceeb7?w=500';">
+                            <div class="product-info">
+                                <div class="product-category">${p.Category}</div>
+                                <h3 class="product-title">${p.Name}</h3>
+                                <div style="display:flex; justify-content: space-between; align-items: center; margin-top: 1rem;">
+                                    <span class="product-price">₹${p.Price}</span>
+                                    <button class="btn btn-primary" style="padding: 0.5rem 1rem;" onclick="event.preventDefault(); app.addToCart(${JSON.stringify(p).replace(/"/g, '&quot;')})">
+                                        <i class="fas fa-plus"></i> Add
+                                    </button>
+                                </div>
+                            </div>
+                        </a>
+                    </div>
+                `).join('');
+            }
+        } catch (e) {
+            console.error('Error loading recommendations', e);
+        }
+    });
+</script>
+{% endblock %}

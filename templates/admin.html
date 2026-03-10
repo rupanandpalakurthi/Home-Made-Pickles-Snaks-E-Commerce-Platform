@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+
+{% block extra_head %}
+<style>
+    .admin-header {
+        background: var(--text-main);
+        color: white;
+        padding: 3rem 0;
+        margin-bottom: 3rem;
+    }
+    .stat-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 1.5rem;
+        margin-bottom: 3rem;
+    }
+    .stat-card {
+        background: var(--bg-card);
+        padding: 2rem;
+        border-radius: var(--border-radius);
+        box-shadow: var(--shadow);
+        text-align: center;
+    }
+    .stat-val {
+        font-size: 2.5rem;
+        font-weight: 700;
+        color: var(--primary);
+        font-family: 'Playfair Display', serif;
+    }
+    .stat-label {
+        font-size: 0.9rem;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+    
+    .table {
+        width: 100%;
+        border-collapse: collapse;
+        background: white;
+        box-shadow: var(--shadow);
+        border-radius: var(--border-radius);
+        overflow: hidden;
+    }
+    .table th, .table td {
+        padding: 1rem 1.5rem;
+        text-align: left;
+        border-bottom: 1px solid var(--border);
+    }
+    .table th {
+        background: var(--bg-light);
+        font-weight: 600;
+        color: var(--text-main);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="admin-header">
+    <div class="container" style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+            <h1>Admin Control Panel</h1>
+            <p style="color: rgba(255,255,255,0.7);">Manage inventory and monitor store activity</p>
+        </div>
+        <a href="/dashboard" class="btn btn-primary" style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.3);">Back to Site</a>
+    </div>
+</div>
+
+<div class="container">
+    <div class="stat-grid" id="statsGrid">
+        <div class="stat-card">
+            <div class="stat-val" id="stOrders">-</div>
+            <div class="stat-label">Total Orders</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-val" id="stRev">-</div>
+            <div class="stat-label">Total Revenue</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-val" id="stUsers">-</div>
+            <div class="stat-label">Registered Users</div>
+        </div>
+        <div class="stat-card" style="border: 2px solid var(--accent);">
+            <div class="stat-val" style="color:var(--accent);" id="stAlerts">-</div>
+            <div class="stat-label">Low Stock Items</div>
+        </div>
+    </div>
+
+    <h2 style="margin-bottom: 1.5rem;">Inventory Management</h2>
+    <div style="overflow-x:auto;">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    <th>Category</th>
+                    <th>Price</th>
+                    <th>Stock</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="inventoryBody">
+                <tr><td colspan="5" style="text-align:center;">Loading inventory...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    async function loadStats() {
+        try {
+            const res = await fetch('/admin/stats');
+            if(res.ok) {
+                const data = await res.json();
+                document.getElementById('stOrders').textContent = data.orders_count;
+                document.getElementById('stRev').textContent = '₹' + data.total_revenue;
+                document.getElementById('stUsers').textContent = data.users_count;
+                document.getElementById('stAlerts').textContent = data.low_stock_count;
+            }
+        } catch(e) { }
+    }
+
+    async function loadInventory() {
+        try {
+            const res = await fetch('/api/products/');
+            const data = await res.json();
+            
+            if(data.products) {
+                document.getElementById('inventoryBody').innerHTML = data.products.map(p => `
+                    <tr>
+                        <td style="font-weight:500;">${p.Name}</td>
+                        <td style="color:var(--text-muted);">${p.Category}</td>
+                        <td>₹${p.Price}</td>
+                        <td>
+                            <input type="number" id="stock_${p.ProductID}" value="${p.Stock}" 
+                                class="form-control" style="width: 80px; padding: 0.5rem; ${p.Stock < 10 ? 'border-color:var(--accent);color:var(--accent);' : ''}">
+                        </td>
+                        <td>
+                            <button class="btn btn-secondary" style="padding: 0.5rem 1rem;" onclick="updateStock('${p.ProductID}')">Update</button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+        } catch(e) {}
+    }
+
+    async function updateStock(id) {
+        const val = document.getElementById(`stock_${id}`).value;
+        try {
+            const res = await fetch(`/admin/products/${id}/stock`, {
+                method: 'PUT',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({stock: val})
+            });
+            if(res.ok) {
+                app.showToast('Stock updated successfully');
+                loadStats();
+                loadInventory();
+            }
+        } catch(e) {
+            app.showToast('Failed to update', 'error');
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        loadStats();
+        loadInventory();
+    });
+</script>
+{% endblock %}

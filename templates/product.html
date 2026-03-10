@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+
+{% block extra_head %}
+<style>
+    .product-detail-container {
+        padding: 4rem 0;
+    }
+
+    .product-layout {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4rem;
+        align-items: start;
+    }
+
+    .product-image {
+        width: 100%;
+        border-radius: var(--border-radius);
+        box-shadow: var(--shadow);
+        object-fit: cover;
+        height: 600px;
+    }
+
+    .product-meta {
+        font-size: 0.9rem;
+        text-transform: uppercase;
+        color: var(--text-muted);
+        letter-spacing: 1px;
+        margin-bottom: 1rem;
+    }
+
+    .product-title {
+        font-size: 3rem;
+        margin-bottom: 1rem;
+        line-height: 1.1;
+    }
+
+    .product-price {
+        font-size: 2rem;
+        color: var(--primary);
+        font-weight: 700;
+        margin-bottom: 2rem;
+    }
+
+    .product-desc {
+        font-size: 1.1rem;
+        color: var(--text-muted);
+        margin-bottom: 2.5rem;
+        line-height: 1.8;
+    }
+
+    .action-group {
+        display: flex;
+        gap: 1rem;
+        margin-bottom: 2rem;
+    }
+
+    .subscription-box {
+        background: var(--bg-light);
+        padding: 2rem;
+        border-radius: var(--border-radius);
+        border: 1px solid var(--border);
+        margin-top: 2rem;
+    }
+
+    @media (max-width: 900px) {
+        .product-layout {
+            grid-template-columns: 1fr;
+            gap: 2rem;
+        }
+
+        .product-image {
+            height: 400px;
+        }
+
+        .product-title {
+            font-size: 2.2rem;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container product-detail-container" id="productContainer">
+    <div style="text-align: center; padding: 4rem; color: var(--text-muted);">
+        <i class="fas fa-spinner fa-spin fa-3x" style="color: var(--primary);"></i>
+        <p style="margin-top:1rem;">Loading product details...</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const productId = "{{ product_id }}";
+    let productData = null;
+
+    async function loadProduct() {
+        try {
+            const res = await fetch(`/api/products/${productId}`);
+            const data = await res.json();
+
+            if (data.product) {
+                productData = data.product;
+                renderProduct(productData);
+            } else {
+                document.getElementById('productContainer').innerHTML = `
+                    <div style="text-align: center; padding: 5rem;">
+                        <h2>Product not found</h2>
+                        <a href="/shop" class="btn btn-primary" style="margin-top:2rem;">Back to Shop</a>
+                    </div>
+                `;
+            }
+        } catch (e) {
+            document.getElementById('productContainer').innerHTML = '<p style="text-align:center;">Error loading product.</p>';
+        }
+    }
+
+    function renderProduct(p) {
+        const container = document.getElementById('productContainer');
+        container.innerHTML = `
+            <div class="product-layout">
+                <div>
+                    <img src="${p.ImageURL || 'https://images.unsplash.com/photo-1627464069838-8959f6bceeb7?w=800'}" alt="${p.Name}" class="product-image" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1627464069838-8959f6bceeb7?w=800';">
+                </div>
+                <div>
+                    <div class="product-meta">${p.Category}</div>
+                    <h1 class="product-title">${p.Name}</h1>
+                    <div class="product-price">₹${p.Price}</div>
+                    <p class="product-desc">${p.Description || 'A traditional homemade delicacy, packed with authentic flavors and made with farm-fresh ingredients. Perfect for every meal and occasion.'}</p>
+                    
+                    <p style="margin-bottom: 1.5rem; color: ${p.Stock > 0 ? 'var(--primary)' : 'var(--accent)'}; font-weight: 600;">
+                        <i class="fas ${p.Stock > 0 ? 'fa-check-circle' : 'fa-times-circle'}"></i> 
+                        ${p.Stock > 0 ? `In Stock (${p.Stock} available)` : 'Out of Stock'}
+                    </p>
+
+                    <div class="action-group">
+                        <button class="btn btn-primary" style="flex:1; padding: 1rem;" 
+                            ${p.Stock <= 0 ? 'disabled style="opacity:0.5;cursor:not-allowed;"' : ''}
+                            onclick="event.preventDefault(); app.addToCart(${JSON.stringify(p).replace(/"/g, '&quot;')})">
+                            <i class="fas fa-shopping-cart margin-right-xs"></i> Add to Cart
+                        </button>
+                    </div>
+
+                    <div class="subscription-box">
+                        <h3><i class="fas fa-box-open" style="color:var(--secondary);"></i> Subscribe & Save</h3>
+                        <p style="color:var(--text-muted); font-size: 0.9rem; margin: 0.5rem 0 1rem;">Get this delivered fresh to your door every month.</p>
+                        
+                        <div style="display:flex; gap:1rem;">
+                            <select id="subPlan" class="form-control" style="flex:1;">
+                                <option value="Monthly">Monthly Delivery</option>
+                                <option value="Weekly">Weekly Delivery</option>
+                            </select>
+                            <button class="btn btn-secondary" onclick="subscribeToProduct('${p.ProductID}')">Subscribe</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    async function subscribeToProduct(pid) {
+        // Check Auth using session or cookie proxy, rely on API 401 response here
+        const plan = document.getElementById('subPlan').value;
+        try {
+            const res = await fetch('/api/subscriptions/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ product_id: pid, plan: plan })
+            });
+            const result = await res.json();
+
+            if (res.ok) {
+                app.showToast(`Subscribed for ${plan} delivery!`, 'success');
+            } else {
+                if (res.status === 401) {
+                    app.showToast('Please login to subscribe', 'error');
+                    document.getElementById('loginModal').classList.add('active');
+                } else {
+                    app.showToast(result.error, 'error');
+                }
+            }
+        } catch (e) {
+            app.showToast('Network error', 'error');
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', loadProduct);
+</script>
+{% endblock %}
